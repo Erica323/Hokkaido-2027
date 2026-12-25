@@ -1,101 +1,84 @@
-<script>
-(function () {
-  'use strict';
-  const STORAGE_KEY = 'hokkaido_2027_final_v1';
-  const MEMBERS = ['Fung', 'Mani', 'Man', 'Wa', 'Wai', 'Toby'];
-  const DEFAULT_RATE = 5.2;
-  const DEFAULT_STATE = {
-    editor: 'Fung', weatherCity: 'sapporo', exchangeRate: DEFAULT_RATE, todoTouched: false,
-    todos: [
-      { id: 't1', text: '確認 6 人護照有效期（至少 6 個月以上）', done: false },
-      { id: 't2', text: '購買北海道旅遊保險（含雪地醫療／延誤）', done: false }
-    ],
-    itinerary: [
-      { id: 'i1', day: 1, time: '15:00', title: '抵達新千歲機場 (HX692) → 旭川', note: '入住 Asahikawa Terrace', author: 'Fung' }
-    ],
-    expenses: [
-      { id: 'e1', title: '旭川 Asahikawa Terrace（2晚）', currency: 'HKD', amount: 4893.41, payer: 'Fung', splitWith: MEMBERS.slice() },
-      { id: 'e2', title: '登別格蘭大酒店（2晚）', currency: 'HKD', amount: 11384.98, payer: 'Fung', splitWith: MEMBERS.slice() },
-      { id: 'e3', title: '札幌北14条東 7-1-1（3晚）', currency: 'HKD', amount: 8025.17, payer: 'Fung', splitWith: MEMBERS.slice() }
-    ]
-  };
-  const cloneDefault = () => JSON.parse(JSON.stringify(DEFAULT_STATE));
-  const statusEl = document.getElementById('cloud-sync-status');
-
-  function loadLocal() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return cloneDefault();
-      const p = JSON.parse(raw);
-      return Object.assign(cloneDefault(), p || {});
-    } catch (_) { return cloneDefault(); }
-  }
-  let state = loadLocal();
-
-  function bindTabs() {
-    document.querySelectorAll('.tab-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
-        document.querySelectorAll('.tab-panel').forEach((p) => p.classList.add('hidden'));
-        const panel = document.getElementById('tab-' + btn.dataset.tab);
-        if (panel) panel.classList.remove('hidden');
-      });
-    });
-  }
-
-  function renderSummary() {
-    const rate = Number(state.exchangeRate) > 0 ? Number(state.exchangeRate) : DEFAULT_RATE;
-    const totalHkd = (state.expenses || []).reduce((sum, e) => {
-      const amt = Number(e.amount) || 0;
-      return sum + (e.currency === 'HKD' ? amt : amt * (rate / 100));
-    }, 0);
-    const elHkd = document.getElementById('kpi-total-hkd');
-    const elJpy = document.getElementById('kpi-total-jpy');
-    if (elHkd) elHkd.textContent = 'HK$ ' + Math.round(totalHkd).toLocaleString('en-US');
-    if (elJpy) elJpy.textContent = '≈ ¥ ' + Math.round(totalHkd * (100 / rate)).toLocaleString('en-US');
-  }
-
-  async function fetchWithTimeout(url, opts, ms) {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), ms || 5000);
-    try { return await fetch(url, Object.assign({}, opts, { signal: ctrl.signal })); }
-    finally { clearTimeout(timer); }
-  }
-
-  async function loadCloud() {
-    try {
-      const res = await fetchWithTimeout('/api/state', { cache: 'no-store' }, 5000);
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const remote = await res.json();
-      if (remote && typeof remote === 'object') {
-        state = Object.assign(cloneDefault(), remote);
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        renderSummary();
-        if (statusEl) statusEl.textContent = '✅ 已同步雲端共用資料';
-      } else if (statusEl) {
-        statusEl.textContent = '☁️ 雲端尚無資料，使用預設內容';
-      }
-    } catch (_) {
-      if (statusEl) statusEl.textContent = '⚠️ 無法連線 /api/state，已改用本機資料';
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2027 北海道冬日同行</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", sans-serif; background: #FAF6F0; color: #46382E; margin: 0; padding: 16px; }
+    .wrap { max-width: 640px; margin: 0 auto; }
+    .card { background: #FFFDF9; border: 1px solid #EDE4D8; border-radius: 14px; padding: 16px; margin-top: 12px; }
+    .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+    .tab { padding: 8px 12px; border-radius: 999px; border: 1px solid #DFD2C3; background: #F2EBE1; font-weight: 700; cursor: pointer; }
+    .tab.active { background: #B86F4B; color: #FFFDF9; border-color: #B86F4B; }
+    .hidden { display: none; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid #EDE4D8; }
+    button.del { background: #F2EBE1; border: 1px solid #DFD2C3; border-radius: 8px; padding: 4px 10px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h2>❄️ 2027 北海道冬日同行（安全恢復版）</h2>
+    <div id="cd">計算倒數中…</div>
+    <div class="tabs">
+      <button class="tab active" data-p="stays">航班 &amp; 住宿</button>
+      <button class="tab" data-p="exp">雙幣記帳</button>
+      <button class="tab" data-p="todo">行前 To Do</button>
+    </div>
+    <div id="p-stays" class="card">
+      <p><strong>HX692</strong> 2027/01/13 09:10 HKG → 15:00 CTS</p>
+      <p><strong>HX693</strong> 2027/01/20 16:00 CTS → 21:20 HKG</p>
+      <p>Asahikawa Terrace・登別格蘭大酒店・札幌北14条東 7-1-1</p>
+    </div>
+    <div id="p-exp" class="card hidden">
+      <div id="exp-total" style="font-weight:800;margin-bottom:8px;"></div>
+      <div id="exp-list"></div>
+    </div>
+    <div id="p-todo" class="card hidden">
+      <div id="todo-list"></div>
+    </div>
+  </div>
+  <script>
+    const KEY = 'hokkaido_safe_v1';
+    const def = {
+      expenses: [
+        { id: 'e1', title: '旭川 Asahikawa Terrace（2晚）', hkd: 4893.41 },
+        { id: 'e2', title: '登別格蘭大酒店（2晚）', hkd: 11384.98 },
+        { id: 'e3', title: '札幌北14条東 7-1-1（3晚）', hkd: 8025.17 }
+      ],
+      todos: [
+        { id: 't1', text: '確認 6 人護照有效期', done: false },
+        { id: 't2', text: '購買北海道旅遊保險', done: false }
+      ]
+    };
+    let state;
+    try { state = Object.assign(JSON.parse(JSON.stringify(def)), JSON.parse(localStorage.getItem(KEY) || '{}')); }
+    catch (_) { state = JSON.parse(JSON.stringify(def)); }
+    function save() { localStorage.setItem(KEY, JSON.stringify(state)); render(); }
+    function render() {
+      const sum = state.expenses.reduce((a, b) => a + Number(b.hkd || 0), 0);
+      document.getElementById('exp-total').textContent = '總支出：HK$ ' + sum.toFixed(2);
+      document.getElementById('exp-list').innerHTML = state.expenses.map(e =>
+        `<div class="row"><span>${e.title} — HK$ ${Number(e.hkd).toFixed(2)}</span><button class="del" onclick="delExp('${e.id}')">刪除</button></div>`
+      ).join('');
+      document.getElementById('todo-list').innerHTML = state.todos.map(t =>
+        `<div class="row"><label><input type="checkbox" ${t.done ? 'checked' : ''} onchange="togTodo('${t.id}',this.checked)"> ${t.text}</label><button class="del" onclick="delTodo('${t.id}')">刪除</button></div>`
+      ).join('');
     }
-  }
-
-  function tick() {
-    const diff = Math.max(0, new Date('2027-01-13T09:10:00+08:00').getTime() - Date.now());
-    const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-    set('cd-days', String(Math.floor(diff / 86400000)));
-    set('cd-hours', String(Math.floor((diff % 86400000) / 3600000)).padStart(2, '0'));
-    set('cd-mins', String(Math.floor((diff % 3600000) / 60000)).padStart(2, '0'));
-    set('cd-secs', String(Math.floor((diff % 60000) / 1000)).padStart(2, '0'));
-  }
-
-  bindTabs();
-  renderSummary();
-  tick();
-  setInterval(tick, 1000);
-  const refreshBtn = document.getElementById('btn-cloud-refresh');
-  if (refreshBtn) refreshBtn.addEventListener('click', loadCloud);
-  loadCloud();
-})();
-</script>
+    window.delExp = id => { state.expenses = state.expenses.filter(x => x.id !== id); save(); };
+    window.delTodo = id => { state.todos = state.todos.filter(x => x.id !== id); save(); };
+    window.togTodo = (id, v) => { const item = state.todos.find(x => x.id === id); if (item) { item.done = v; save(); } };
+    document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+      b.classList.add('active');
+      ['stays', 'exp', 'todo'].forEach(p => document.getElementById('p-' + p).classList.toggle('hidden', p !== b.dataset.p));
+    }));
+    function tick() {
+      const d = Math.max(0, new Date('2027-01-13T09:10:00+08:00') - Date.now());
+      const days = Math.floor(d / 86400000), hrs = Math.floor((d % 86400000) / 3600000);
+      document.getElementById('cd').textContent = `倒數 ${days} 天 ${hrs} 小時`;
+    }
+    render(); tick(); setInterval(tick, 1000);
+  </script>
+</body>
+</html>
