@@ -1,355 +1,101 @@
-<!DOCTYPE html>
-<html lang="zh-Hant">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>2027 北海道冬日同行（6人版）</title>
-  <style>
-    :root {
-      --bg-cream: #FAF6F0;
-      --card-bg: #FFFDF9;
-      --border-color: #EDE4D8;
-      --border-strong: #DFD2C3;
-      --accent-caramel: #B86F4B;
-      --accent-caramel-hover: #9E5D3D;
-      --accent-caramel-soft: #F7ECE4;
-      --accent-sage: #6B8E76;
-      --accent-sage-soft: #EBF1EC;
-      --text-main: #46382E;
-      --text-muted: #8C7A6B;
-      --text-light: #A99B8E;
-      --pill-bg: #F2EBE1;
-      --shadow-soft: 0 4px 16px rgba(70, 56, 46, 0.06);
-      --radius-card: 16px;
-      --radius-pill: 999px;
-      --radius-input: 12px;
+<script>
+(function () {
+  'use strict';
+  const STORAGE_KEY = 'hokkaido_2027_final_v1';
+  const MEMBERS = ['Fung', 'Mani', 'Man', 'Wa', 'Wai', 'Toby'];
+  const DEFAULT_RATE = 5.2;
+  const DEFAULT_STATE = {
+    editor: 'Fung', weatherCity: 'sapporo', exchangeRate: DEFAULT_RATE, todoTouched: false,
+    todos: [
+      { id: 't1', text: '確認 6 人護照有效期（至少 6 個月以上）', done: false },
+      { id: 't2', text: '購買北海道旅遊保險（含雪地醫療／延誤）', done: false }
+    ],
+    itinerary: [
+      { id: 'i1', day: 1, time: '15:00', title: '抵達新千歲機場 (HX692) → 旭川', note: '入住 Asahikawa Terrace', author: 'Fung' }
+    ],
+    expenses: [
+      { id: 'e1', title: '旭川 Asahikawa Terrace（2晚）', currency: 'HKD', amount: 4893.41, payer: 'Fung', splitWith: MEMBERS.slice() },
+      { id: 'e2', title: '登別格蘭大酒店（2晚）', currency: 'HKD', amount: 11384.98, payer: 'Fung', splitWith: MEMBERS.slice() },
+      { id: 'e3', title: '札幌北14条東 7-1-1（3晚）', currency: 'HKD', amount: 8025.17, payer: 'Fung', splitWith: MEMBERS.slice() }
+    ]
+  };
+  const cloneDefault = () => JSON.parse(JSON.stringify(DEFAULT_STATE));
+  const statusEl = document.getElementById('cloud-sync-status');
+
+  function loadLocal() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return cloneDefault();
+      const p = JSON.parse(raw);
+      return Object.assign(cloneDefault(), p || {});
+    } catch (_) { return cloneDefault(); }
+  }
+  let state = loadLocal();
+
+  function bindTabs() {
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.querySelectorAll('.tab-panel').forEach((p) => p.classList.add('hidden'));
+        const panel = document.getElementById('tab-' + btn.dataset.tab);
+        if (panel) panel.classList.remove('hidden');
+      });
+    });
+  }
+
+  function renderSummary() {
+    const rate = Number(state.exchangeRate) > 0 ? Number(state.exchangeRate) : DEFAULT_RATE;
+    const totalHkd = (state.expenses || []).reduce((sum, e) => {
+      const amt = Number(e.amount) || 0;
+      return sum + (e.currency === 'HKD' ? amt : amt * (rate / 100));
+    }, 0);
+    const elHkd = document.getElementById('kpi-total-hkd');
+    const elJpy = document.getElementById('kpi-total-jpy');
+    if (elHkd) elHkd.textContent = 'HK$ ' + Math.round(totalHkd).toLocaleString('en-US');
+    if (elJpy) elJpy.textContent = '≈ ¥ ' + Math.round(totalHkd * (100 / rate)).toLocaleString('en-US');
+  }
+
+  async function fetchWithTimeout(url, opts, ms) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), ms || 5000);
+    try { return await fetch(url, Object.assign({}, opts, { signal: ctrl.signal })); }
+    finally { clearTimeout(timer); }
+  }
+
+  async function loadCloud() {
+    try {
+      const res = await fetchWithTimeout('/api/state', { cache: 'no-store' }, 5000);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const remote = await res.json();
+      if (remote && typeof remote === 'object') {
+        state = Object.assign(cloneDefault(), remote);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        renderSummary();
+        if (statusEl) statusEl.textContent = '✅ 已同步雲端共用資料';
+      } else if (statusEl) {
+        statusEl.textContent = '☁️ 雲端尚無資料，使用預設內容';
+      }
+    } catch (_) {
+      if (statusEl) statusEl.textContent = '⚠️ 無法連線 /api/state，已改用本機資料';
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif;
-      background: var(--bg-cream);
-      color: var(--text-main);
-      line-height: 1.5;
-      padding-bottom: 56px;
-    }
-    a { color: var(--accent-caramel); text-decoration: none; }
-    button, input, select { font-family: inherit; color: inherit; }
-    button { cursor: pointer; border: none; background: none; }
-    .tabular { font-variant-numeric: tabular-nums; }
-    .hidden { display: none !important; }
-    .container { max-width: 680px; margin: 0 auto; padding: 0 14px; }
+  }
 
-    .topbar {
-      position: sticky; top: 0; z-index: 40;
-      background: rgba(250, 246, 240, 0.94);
-      backdrop-filter: blur(8px);
-      border-bottom: 1px solid var(--border-color);
-      padding: 10px 0;
-    }
-    .topbar-inner { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-    .brand { display: flex; align-items: center; gap: 10px; }
-    .brand-icon {
-      width: 34px; height: 34px; border-radius: 10px;
-      background: var(--accent-caramel); color: #FFFDF9;
-      display: flex; align-items: center; justify-content: center; font-size: 16px;
-    }
-    .brand-title { font-size: 15px; font-weight: 800; }
-    .brand-sub { font-size: 11px; color: var(--text-muted); }
-    .topbar-actions { display: flex; align-items: center; gap: 8px; }
-    .editor-pill {
-      display: inline-flex; align-items: center; gap: 6px;
-      background: var(--card-bg); border: 1px solid var(--border-color);
-      border-radius: var(--radius-pill); padding: 4px 10px 4px 6px;
-    }
-    .editor-avatar {
-      width: 22px; height: 22px; border-radius: 50%;
-      background: var(--accent-caramel-soft); color: var(--accent-caramel);
-      display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800;
-    }
-    .editor-select { border: none; background: transparent; font-size: 12px; font-weight: 700; outline: none; }
+  function tick() {
+    const diff = Math.max(0, new Date('2027-01-13T09:10:00+08:00').getTime() - Date.now());
+    const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    set('cd-days', String(Math.floor(diff / 86400000)));
+    set('cd-hours', String(Math.floor((diff % 86400000) / 3600000)).padStart(2, '0'));
+    set('cd-mins', String(Math.floor((diff % 3600000) / 60000)).padStart(2, '0'));
+    set('cd-secs', String(Math.floor((diff % 60000) / 1000)).padStart(2, '0'));
+  }
 
-    .btn {
-      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
-      padding: 8px 13px; border-radius: var(--radius-pill); font-size: 12px; font-weight: 700; white-space: nowrap;
-    }
-    .btn-primary { background: var(--accent-caramel); color: #FFFDF9; }
-    .btn-primary:hover { background: var(--accent-caramel-hover); }
-    .btn-soft { background: var(--pill-bg); color: var(--text-main); border: 1px solid var(--border-color); }
-    .btn-outline { background: var(--card-bg); color: var(--text-muted); border: 1px solid var(--border-strong); }
-    .btn-sm { padding: 5px 10px; font-size: 11px; }
-
-    .pill {
-      display: inline-flex; align-items: center; padding: 3px 9px;
-      border-radius: var(--radius-pill); font-size: 11px; font-weight: 700;
-      background: var(--pill-bg); color: var(--text-muted);
-    }
-    .pill-caramel { background: var(--accent-caramel-soft); color: var(--accent-caramel); }
-    .pill-sage { background: var(--accent-sage-soft); color: var(--accent-sage); }
-
-    .tabs-wrap { margin: 12px 0 16px; overflow-x: auto; scrollbar-width: none; }
-    .tabs {
-      display: flex; gap: 6px; padding: 4px;
-      background: var(--pill-bg); border: 1px solid var(--border-color);
-      border-radius: var(--radius-pill); min-width: 100%; width: max-content;
-    }
-    .tab-btn { flex: 1 0 auto; padding: 8px 14px; border-radius: var(--radius-pill); font-size: 12px; font-weight: 700; color: var(--text-muted); }
-    .tab-btn.active { background: var(--card-bg); color: var(--accent-caramel); box-shadow: 0 2px 6px rgba(70, 56, 46, 0.08); }
-
-    .card {
-      background: var(--card-bg); border: 1px solid var(--border-color);
-      border-radius: var(--radius-card); padding: 16px; box-shadow: var(--shadow-soft);
-    }
-    .card + .card { margin-top: 14px; }
-    .card-espresso {
-      background: var(--text-main); color: #FFFDF9;
-      border-radius: var(--radius-card); padding: 18px;
-    }
-    .section-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
-    .section-title { font-size: 15px; font-weight: 800; }
-    .section-desc { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
-    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-    @media (max-width: 520px) { .grid-2 { grid-template-columns: 1fr; } }
-
-    .countdown-row { display: flex; gap: 8px; margin-top: 14px; }
-    .time-unit {
-      flex: 1; background: rgba(255, 253, 249, 0.12);
-      border: 1px solid rgba(255, 253, 249, 0.18); border-radius: 12px; padding: 10px 4px; text-align: center;
-    }
-    .time-num { font-size: 22px; font-weight: 800; }
-    .time-label { font-size: 11px; color: rgba(255, 253, 249, 0.78); }
-
-    .kpi-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
-    .kpi-card { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 14px; padding: 12px 14px; }
-    .kpi-label { font-size: 11px; color: var(--text-muted); font-weight: 700; }
-    .kpi-value { font-size: 18px; font-weight: 800; margin-top: 3px; }
-    .kpi-sub { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
-
-    .sync-bar {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      margin-bottom: 12px; padding: 8px 12px; border-radius: 12px;
-      background: var(--accent-sage-soft); border: 1px solid rgba(107, 142, 118, 0.25);
-      font-size: 11px; font-weight: 700; color: var(--accent-sage);
-    }
-
-    .svg-map-wrap {
-      border: 1px solid var(--border-color); border-radius: 14px;
-      overflow: hidden; background: #F6EFE6;
-    }
-    .svg-map { display: block; width: 100%; height: auto; }
-    .route-detail-box {
-      margin-top: 10px; background: var(--bg-cream); border: 1px solid var(--border-strong);
-      border-radius: 12px; padding: 11px 13px; font-size: 12px;
-    }
-
-    .weather-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(105px, 1fr)); gap: 8px; margin-top: 10px; }
-    .weather-day {
-      background: var(--bg-cream); border: 1px solid var(--border-color);
-      border-radius: 12px; padding: 10px 6px; text-align: center; font-size: 12px;
-    }
-    .weather-icon { font-size: 20px; display: block; margin: 3px 0; }
-
-    .flight-card, .stay-card, .day-card, .expense-item, .todo-item, .settlement-item {
-      background: var(--bg-cream); border: 1px solid var(--border-color); border-radius: 14px; padding: 13px;
-    }
-    .stay-card + .stay-card, .day-card + .day-card, .expense-item + .expense-item, .todo-item + .todo-item, .settlement-item + .settlement-item {
-      margin-top: 10px;
-    }
-    .flight-route { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; }
-    .airport-code { font-size: 20px; font-weight: 800; }
-    .flight-time { font-size: 14px; font-weight: 700; color: var(--accent-caramel); }
-    .flight-arrow { flex: 1; text-align: center; font-size: 11px; color: var(--text-muted); }
-    .flight-line { height: 2px; background: var(--border-strong); margin: 4px 0; }
-
-    .stay-link {
-      display: inline-flex; align-items: center; gap: 4px;
-      margin-top: 4px; margin-bottom: 4px;
-      font-size: 12px; font-weight: 700; color: var(--accent-caramel);
-      text-decoration: underline;
-    }
-
-    .form-box { background: var(--bg-cream); border: 1px solid var(--border-strong); border-radius: 14px; padding: 14px; margin-bottom: 14px; }
-    .field { margin-bottom: 10px; }
-    .field label { display: block; font-size: 11px; font-weight: 700; color: var(--text-muted); margin-bottom: 4px; }
-    .input, .select {
-      width: 100%; padding: 9px 11px; border-radius: var(--radius-input);
-      border: 1px solid var(--border-strong); background: var(--card-bg); font-size: 13px; outline: none;
-    }
-    .activity-item {
-      display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
-      background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 12px; padding: 10px 12px; margin-top: 8px;
-    }
-    .checkbox-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 4px; }
-    .check-pill {
-      display: flex; align-items: center; gap: 5px; padding: 6px 8px;
-      border-radius: 10px; background: var(--pill-bg); border: 1px solid var(--border-color); font-size: 12px; font-weight: 700;
-    }
-    .todo-left { display: flex; align-items: center; gap: 10px; flex: 1; cursor: pointer; }
-    .todo-left input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent-sage); }
-    .todo-text.done { text-decoration: line-through; color: var(--text-light); }
-
-    .toast {
-      position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); z-index: 80;
-      background: var(--text-main); color: #FFFDF9; padding: 9px 16px; border-radius: var(--radius-pill);
-      font-size: 12px; font-weight: 700; opacity: 0; pointer-events: none; transition: opacity 0.2s;
-    }
-    .toast.show { opacity: 1; }
-    .color-caramel { color: var(--accent-caramel); }
-    .color-sage { color: var(--accent-sage); }
-    .flex-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-    .flex-gap { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .text-right { text-align: right; }
-    .mt-2 { margin-top: 8px; }
-    .mt-4 { margin-top: 16px; }
-  </style>
-</head>
-<body>
-  <header class="topbar">
-    <div class="container topbar-inner">
-      <div class="brand">
-        <div class="brand-icon">❄️</div>
-        <div>
-          <div class="brand-title">2027 北海道冬日同行</div>
-          <div class="brand-sub">1/13–1/20・旭川 / 登別 / 札幌・6人版</div>
-        </div>
-      </div>
-      <div class="topbar-actions">
-        <label class="editor-pill">
-          <span class="editor-avatar" id="editor-avatar">F</span>
-          <select id="editor-select" class="editor-select" aria-label="目前操作成員"></select>
-        </label>
-        <button class="btn btn-soft btn-sm" id="btn-export-json">匯出 JSON</button>
-      </div>
-    </div>
-  </header>
-
-  <main class="container">
-    <nav class="tabs-wrap">
-      <div class="tabs">
-        <button class="tab-btn active" data-tab="overview">總覽 &amp; 路線圖</button>
-        <button class="tab-btn" data-tab="stays">航班 &amp; 住宿</button>
-        <button class="tab-btn" data-tab="itinerary">每日行程</button>
-        <button class="tab-btn" data-tab="expenses">雙幣記帳</button>
-        <button class="tab-btn" data-tab="todos">行前 To Do</button>
-      </div>
-    </nav>
-
-    <div class="sync-bar">
-      <span id="cloud-sync-status">☁️ 正在讀取雲端共用資料…</span>
-      <button type="button" class="btn btn-outline btn-sm" id="btn-cloud-refresh" style="padding:3px 9px;">重新同步</button>
-    </div>
-
-    <!-- TAB 1: 總覽 & 路線圖 -->
-    <section id="tab-overview" class="tab-panel">
-      <div class="card-espresso">
-        <span style="font-size:11px;font-weight:700;background:rgba(255,253,249,0.16);padding:3px 10px;border-radius:999px;">2027-01-13 09:10 HKT 出發（HX692）</span>
-        <div style="font-size:18px;font-weight:800;margin-top:8px;">距離北海道雪國之旅還有</div>
-        <div style="font-size:12px;color:rgba(255,253,249,0.78);margin-top:2px;">同行成員：Fung・Mani・Man・Wa・Wai・Toby</div>
-        <div class="countdown-row tabular">
-          <div class="time-unit"><div class="time-num" id="cd-days">0</div><div class="time-label">天</div></div>
-          <div class="time-unit"><div class="time-num" id="cd-hours">00</div><div class="time-label">時</div></div>
-          <div class="time-unit"><div class="time-num" id="cd-mins">00</div><div class="time-label">分</div></div>
-          <div class="time-unit"><div class="time-num" id="cd-secs">00</div><div class="time-label">秒</div></div>
-        </div>
-      </div>
-
-      <div class="kpi-grid">
-        <div class="kpi-card">
-          <div class="kpi-label">旅程天數</div>
-          <div class="kpi-value">8天7夜</div>
-          <div class="kpi-sub">旭川2・登別2・札幌3</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">總花費（雙幣）</div>
-          <div class="kpi-value color-caramel tabular" id="kpi-total-hkd">HK$ 0</div>
-          <div class="kpi-sub tabular" id="kpi-total-jpy">≈ ¥ 0</div>
-        </div>
-      </div>
-
-      <div class="card mt-4">
-        <div class="section-head" style="margin-bottom:8px;">
-          <div>
-            <h2 class="section-title">🗺️ 北海道冬日環線圖（原始版 SVG）</h2>
-            <p class="section-desc">獨立路線圖，新增或刪除行程時自動標示已規劃據點</p>
-          </div>
-          <span class="pill pill-caramel" id="map-spot-badge">0 個已定位行程</span>
-        </div>
-
-        <div class="svg-map-wrap">
-          <svg id="hokkaido-svg" class="svg-map" viewBox="0 0 600 320" xmlns="http://www.w3.org/2000/svg">
-            <rect x="0" y="0" width="600" height="320" fill="#F6EFE6" />
-            <!-- Hokkaido silhouette -->
-            <path d="M108,265 C90,235 96,188 134,158 C162,135 202,118 232,88 C264,56 300,32 344,30 C412,26 490,72 512,148 C525,194 498,236 446,256 C394,276 320,272 260,266 C200,260 144,292 108,265 Z"
-                  fill="#EDE4D6" stroke="#DFD2C3" stroke-width="2.5" />
-            <!-- Base loop polyline -->
-            <polyline fill="none" stroke="#B86F4B" stroke-width="3.5" stroke-dasharray="6,5" opacity="0.7"
-                      points="345,212 365,92 252,248 278,162 345,212" />
-            <!-- Dynamic itinerary line -->
-            <polyline id="svg-dynamic-line" fill="none" stroke="#6B8E76" stroke-width="3.5" points="" />
-            <!-- Base nodes -->
-            <g font-family="-apple-system, BlinkMacSystemFont, PingFang TC, sans-serif" font-size="12" font-weight="700" fill="#46382E">
-              <circle cx="345" cy="212" r="8" fill="#FFFDF9" stroke="#46382E" stroke-width="2.5" />
-              <text x="360" y="216">新千歲 CTS</text>
-
-              <circle cx="365" cy="92" r="8" fill="#FFFDF9" stroke="#B86F4B" stroke-width="2.5" />
-              <text x="380" y="96">旭川 (1/13–15)</text>
-
-              <circle cx="252" cy="248" r="8" fill="#FFFDF9" stroke="#6B8E76" stroke-width="2.5" />
-              <text x="152" y="252">登別 (1/15–17)</text>
-
-              <circle cx="278" cy="162" r="8" fill="#FFFDF9" stroke="#B86F4B" stroke-width="2.5" />
-              <text x="292" y="166">札幌 (1/17–20)</text>
-
-              <circle cx="215" cy="145" r="5" fill="#EDE4D6" stroke="#8C7A6B" stroke-width="2" />
-              <text x="172" y="140" font-size="11" fill="#8C7A6B">小樽</text>
-
-              <circle cx="365" cy="145" r="5" fill="#EDE4D6" stroke="#8C7A6B" stroke-width="2" />
-              <text x="377" y="149" font-size="11" fill="#8C7A6B">富良野／美瑛</text>
-            </g>
-            <!-- Dynamic highlighted pins -->
-            <g id="svg-dynamic-pins"></g>
-          </svg>
-        </div>
-
-        <div class="route-detail-box" id="route-detail-box"></div>
-      </div>
-
-      <div class="card mt-4">
-        <div class="section-head">
-          <div>
-            <h2 class="section-title">❄️ 實時 5 天北海道天氣預報</h2>
-            <p class="section-desc" id="weather-status">正在讀取 Open-Meteo 氣象資料…</p>
-          </div>
-          <button type="button" class="btn btn-soft btn-sm" id="btn-refresh-weather">重新整理</button>
-        </div>
-        <div class="flex-gap" id="weather-city-bar">
-          <button type="button" class="btn btn-primary btn-sm" data-city="sapporo">札幌</button>
-          <button type="button" class="btn btn-soft btn-sm" data-city="asahikawa">旭川</button>
-          <button type="button" class="btn btn-soft btn-sm" data-city="noboribetsu">登別</button>
-        </div>
-        <div class="weather-grid" id="weather-grid"></div>
-      </div>
-    </section>
-
-    <!-- TAB 2: 航班 & 住宿 -->
-    <section id="tab-stays" class="tab-panel hidden">
-      <div class="card">
-        <div class="section-head">
-          <div>
-            <h2 class="section-title">✈️ 航班資訊（香港航空）</h2>
-            <p class="section-desc">均為當地時間（香港 HKT / 日本 JST）</p>
-          </div>
-          <span class="pill pill-caramel">6 人同行</span>
-        </div>
-        <div class="grid-2">
-          <div class="flight-card">
-            <div class="flex-between"><span class="pill pill-sage">去程・2027/01/13</span><strong>HX692</strong></div>
-            <div class="flight-route">
-              <div><div class="airport-code">HKG</div><div class="flight-time tabular">09:10</div></div>
-              <div class="flight-arrow">直飛<div class="flight-line"></div>約 4h50m</div>
-              <div class="text-right"><div class="airport-code">CTS</div><div class="flight-time tabular">15:00</div></div>
-            </div>
-          </div>
-          <div class="flight-card">
-            <div class="flex-between"><span class="pill pill-caramel">回程・2027/01/20</span><strong>HX693</strong></div>
-            <div class="flight-route">
-              <div><div class="airport-code">CTS</div><div class="flight-time
+  bindTabs();
+  renderSummary();
+  tick();
+  setInterval(tick, 1000);
+  const refreshBtn = document.getElementById('btn-cloud-refresh');
+  if (refreshBtn) refreshBtn.addEventListener('click', loadCloud);
+  loadCloud();
+})();
+</script>
