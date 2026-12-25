@@ -42,12 +42,16 @@
             color: var(--text-main);
             line-height: 1.5;
             min-height: 100vh;
-            padding-bottom: 48px;
+            padding-bottom: 56px;
         }
 
         a {
             color: var(--accent-caramel);
             text-decoration: none;
+        }
+
+        a:hover {
+            text-decoration: underline;
         }
 
         button, input, select, textarea {
@@ -394,7 +398,7 @@
             margin-top: 2px;
         }
 
-        /* SVG Map */
+        /* Original Standalone SVG Map */
         .map-frame {
             background: #F6EFE6;
             border: 1px solid var(--border-color);
@@ -420,6 +424,35 @@
             border-radius: 12px;
             padding: 12px 14px;
             font-size: 12px;
+        }
+
+        /* Live 5-Day Open-Meteo Weather Grid */
+        .weather-grid {
+            display: grid;
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        @media (max-width: 560px) {
+            .weather-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
+        .weather-day {
+            background: var(--bg-cream);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 10px 6px;
+            text-align: center;
+            font-size: 12px;
+        }
+
+        .weather-icon {
+            font-size: 20px;
+            display: block;
+            margin: 3px 0;
         }
 
         /* Flights & Stays */
@@ -460,7 +493,6 @@
             height: 2px;
             background: var(--border-strong);
             margin: 4px 0;
-            position: relative;
         }
 
         .stay-card {
@@ -487,6 +519,16 @@
             margin-top: 6px;
         }
 
+        .stay-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--accent-caramel);
+            margin-top: 3px;
+        }
+
         .stay-price {
             font-size: 15px;
             font-weight: 800;
@@ -497,7 +539,7 @@
         .stay-address {
             font-size: 12px;
             color: var(--text-muted);
-            margin: 6px 0 10px;
+            margin-top: 8px;
         }
 
         /* Forms */
@@ -807,7 +849,6 @@
         .color-sage { color: var(--accent-sage); }
         .text-right { text-align: right; }
         .mt-2 { margin-top: 8px; }
-        .mt-3 { margin-top: 12px; }
         .mt-4 { margin-top: 16px; }
         .flex-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
         .flex-gap { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -829,7 +870,7 @@
                     <span class="editor-avatar" id="editor-avatar">F</span>
                     <select id="editor-select" class="editor-select" aria-label="目前操作成員"></select>
                 </label>
-                <button class="btn btn-soft btn-sm" id="btn-export-json">匯出 JSON</button>
+                <button type="button" class="btn btn-soft btn-sm" id="btn-export-json">匯出 JSON</button>
             </div>
         </div>
     </header>
@@ -838,11 +879,11 @@
         <!-- Tabs -->
         <nav class="tabs-wrap" aria-label="功能分頁">
             <div class="tabs">
-                <button class="tab-btn active" data-tab="overview">總覽 & 路線圖</button>
-                <button class="tab-btn" data-tab="stays">航班 & 住宿</button>
-                <button class="tab-btn" data-tab="itinerary">每日行程</button>
-                <button class="tab-btn" data-tab="expenses">雙幣記帳</button>
-                <button class="tab-btn" data-tab="todos">行前 To Do</button>
+                <button type="button" class="tab-btn active" data-tab="overview">總覽 &amp; 路線圖</button>
+                <button type="button" class="tab-btn" data-tab="stays">航班 &amp; 住宿</button>
+                <button type="button" class="tab-btn" data-tab="itinerary">每日行程</button>
+                <button type="button" class="tab-btn" data-tab="expenses">雙幣記帳</button>
+                <button type="button" class="tab-btn" data-tab="todos">行前 To Do</button>
             </div>
         </nav>
 
@@ -889,21 +930,19 @@
                 </div>
             </div>
 
-            <!-- Interactive SVG Map (100% explicit inline attributes) -->
+            <!-- Original Standalone SVG Map (Auto-synced with Itinerary) -->
             <div class="card mt-4">
                 <div class="section-head" style="margin-bottom:4px;">
                     <div>
                         <h2 class="section-title">🗺️ 北海道冬日環線路線圖</h2>
-                        <p class="section-desc">點選距離膠囊或城市圓點，查看交通方式與冬季提醒</p>
+                        <p class="section-desc">點選距離膠囊或城市圓點查看交通；新增／刪除行程時自動高亮連線</p>
                     </div>
-                    <span class="pill pill-caramel">可點擊</span>
+                    <span class="pill pill-caramel" id="map-spot-badge">0 個行程景點</span>
                 </div>
 
                 <div class="map-frame">
                     <svg class="map-svg" viewBox="0 0 600 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="北海道環線互動地圖">
-                        <!-- Background -->
                         <rect x="0" y="0" width="600" height="330" fill="#F6EFE6" stroke="none" />
-                        <!-- Subtle Grid Lines -->
                         <line x1="0" y1="82" x2="600" y2="82" fill="none" stroke="#EAE0D2" stroke-width="1" />
                         <line x1="0" y1="165" x2="600" y2="165" fill="none" stroke="#EAE0D2" stroke-width="1" />
                         <line x1="0" y1="248" x2="600" y2="248" fill="none" stroke="#EAE0D2" stroke-width="1" />
@@ -915,7 +954,7 @@
                         <path d="M120,275 C95,245 100,190 140,165 C180,140 215,105 265,65 C330,25 435,35 495,90 C540,130 535,205 465,245 C410,275 335,280 285,295 C225,310 155,305 120,275 Z"
                               fill="#EDE4D6" stroke="#DFD2C3" stroke-width="2" />
 
-                        <!-- Route Paths (explicit fill="none") -->
+                        <!-- Route Paths -->
                         <path id="route-path-cts-asahikawa" class="map-clickable" data-route="cts-asahikawa"
                               d="M365,212 Q425,135 375,78" fill="none" stroke="#B86F4B" stroke-width="3.5" stroke-linecap="round" />
                         <path id="route-path-asahikawa-noboribetsu" class="map-clickable" data-route="asahikawa-noboribetsu"
@@ -945,22 +984,22 @@
 
                         <!-- City Nodes -->
                         <g class="map-clickable" data-route="cts-asahikawa" transform="translate(365, 212)">
-                            <circle cx="0" cy="0" r="8" fill="#FFFDF9" stroke="#B86F4B" stroke-width="3" />
+                            <circle id="node-cts" cx="0" cy="0" r="8" fill="#FFFDF9" stroke="#B86F4B" stroke-width="3" />
                             <text x="14" y="-2" fill="#46382E" font-size="12" font-weight="800">新千歲機場 (CTS)</text>
                             <text x="14" y="13" fill="#8C7A6B" font-size="10" font-weight="600">1/13 抵達・1/20 離境</text>
                         </g>
                         <g class="map-clickable" data-route="asahikawa-noboribetsu" transform="translate(375, 78)">
-                            <circle cx="0" cy="0" r="8" fill="#FFFDF9" stroke="#6B8E76" stroke-width="3" />
+                            <circle id="node-asahikawa" cx="0" cy="0" r="8" fill="#FFFDF9" stroke="#6B8E76" stroke-width="3" />
                             <text x="14" y="-2" fill="#46382E" font-size="12" font-weight="800">旭川</text>
                             <text x="14" y="13" fill="#8C7A6B" font-size="10" font-weight="600">1/13–1/15（2晚）</text>
                         </g>
                         <g class="map-clickable" data-route="noboribetsu-sapporo" transform="translate(235, 258)">
-                            <circle cx="0" cy="0" r="8" fill="#FFFDF9" stroke="#6B8E76" stroke-width="3" />
+                            <circle id="node-noboribetsu" cx="0" cy="0" r="8" fill="#FFFDF9" stroke="#6B8E76" stroke-width="3" />
                             <text x="14" y="4" fill="#46382E" font-size="12" font-weight="800">登別溫泉</text>
                             <text x="14" y="19" fill="#8C7A6B" font-size="10" font-weight="600">1/15–1/17（2晚）</text>
                         </g>
                         <g class="map-clickable" data-route="sapporo-cts" transform="translate(275, 165)">
-                            <circle cx="0" cy="0" r="8" fill="#FFFDF9" stroke="#B86F4B" stroke-width="3" />
+                            <circle id="node-sapporo" cx="0" cy="0" r="8" fill="#FFFDF9" stroke="#B86F4B" stroke-width="3" />
                             <text x="-14" y="-12" text-anchor="end" fill="#46382E" font-size="12" font-weight="800">札幌</text>
                             <text x="-14" y="3" text-anchor="end" fill="#8C7A6B" font-size="10" font-weight="600">1/17–1/20（3晚）</text>
                         </g>
@@ -970,19 +1009,21 @@
                 <div class="route-detail-box" id="route-detail-box"></div>
             </div>
 
-            <!-- Weather & Packing -->
+            <!-- Live 5-Day Open-Meteo Weather Forecast -->
             <div class="card mt-4">
-                <h2 class="section-title">🧣 1 月北海道氣候與穿搭提醒</h2>
-                <div class="grid-2 mt-3" style="font-size:12px;">
-                    <div style="background:var(--bg-cream); border:1px solid var(--border-color); border-radius:12px; padding:12px;">
-                        <strong>嚴冬低溫與積雪</strong>
-                        <p class="section-desc">旭川 1 月常低至 -10°C 以下，札幌與登別約 -5°C 至 0°C，路面易結黑冰，行走務必小步慢行。</p>
+                <div class="section-head">
+                    <div>
+                        <h2 class="section-title">❄️ 實時 5 天北海道天氣預報</h2>
+                        <p class="section-desc" id="weather-status">正在讀取 Open-Meteo 氣象資料…</p>
                     </div>
-                    <div style="background:var(--bg-cream); border:1px solid var(--border-color); border-radius:12px; padding:12px;">
-                        <strong>穿搭與必備裝備</strong>
-                        <p class="section-desc">建議洋蔥式穿法（發熱衣＋刷毛＋防風防水外套），必備防水防滑雪靴、手套、毛帽與暖暖包。</p>
-                    </div>
+                    <button type="button" class="btn btn-soft btn-sm" id="btn-refresh-weather">重新整理</button>
                 </div>
+                <div class="flex-gap" id="weather-city-bar">
+                    <button type="button" class="btn btn-primary btn-sm" data-city="sapporo">札幌</button>
+                    <button type="button" class="btn btn-soft btn-sm" data-city="asahikawa">旭川</button>
+                    <button type="button" class="btn btn-soft btn-sm" data-city="noboribetsu">登別</button>
+                </div>
+                <div class="weather-grid" id="weather-grid"></div>
             </div>
         </section>
 
@@ -1054,33 +1095,33 @@
                         <div>
                             <span class="pill">1/13–1/15（2晚）・旭川</span>
                             <div class="stay-name">Asahikawa Terrace</div>
+                            <a href="https://www.airbnb.com.hk/rooms/1772302667888543035?unique_share_id=90a26553-66a9-4e59-9215-cc58fdb7f217&viralityEntryPoint=1&s=76" target="_blank" rel="noopener noreferrer" class="stay-link">Airbnb 房源連結 ↗</a>
                         </div>
                         <div class="stay-price tabular">HK$ 4,893.41</div>
                     </div>
                     <div class="stay-address">📍 6 Chome-4 Shunko 7 Jo, Asahikawa, 北海道 070-0877, 日本</div>
-                    <a href="https://www.airbnb.com.hk/rooms/1772302667888543035?unique_share_id=90a26553-66a9-4e59-9215-cc58fdb7f217&viralityEntryPoint=1&s=76" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">開啟 Airbnb 連結 ↗</a>
                 </div>
                 <div class="stay-card">
                     <div class="stay-top">
                         <div>
                             <span class="pill pill-sage">1/15–1/17（2晚）・登別</span>
                             <div class="stay-name">登別格蘭大酒店</div>
+                            <a href="https://www.trip.com/w/KZPKWdO6JX2" target="_blank" rel="noopener noreferrer" class="stay-link">Trip.com 預訂連結 ↗</a>
                         </div>
                         <div class="stay-price tabular">HK$ 11,384.98</div>
                     </div>
                     <div class="stay-address">📍 154 Noboribetsuonsencho, 059-0551 登別市, 北海道, 日本</div>
-                    <a href="https://www.trip.com/w/KZPKWdO6JX2" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">開啟 Trip.com 連結 ↗</a>
                 </div>
                 <div class="stay-card">
                     <div class="stay-top">
                         <div>
                             <span class="pill pill-caramel">1/17–1/20（3晚）・札幌</span>
                             <div class="stay-name">札幌北14条東 7-1-1</div>
+                            <a href="https://www.airbnb.com.hk/rooms/1680170737715012723?unique_share_id=f0b9f9e9-4c46-4113-b3f8-ee12a24018a6&viralityEntryPoint=1&s=76" target="_blank" rel="noopener noreferrer" class="stay-link">Airbnb 房源連結 ↗</a>
                         </div>
                         <div class="stay-price tabular">HK$ 8,025.17</div>
                     </div>
                     <div class="stay-address">📍 7-1-1 北１４条東, Sapporo, Hokkaido 065-0014</div>
-                    <a href="https://www.airbnb.com.hk/rooms/1680170737715012723?unique_share_id=f0b9f9e9-4c46-4113-b3f8-ee12a24018a6&viralityEntryPoint=1&s=76" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">開啟 Airbnb 連結 ↗</a>
                 </div>
             </div>
         </section>
@@ -1091,7 +1132,7 @@
                 <div class="section-head">
                     <div>
                         <h2 class="section-title">📅 每日行程（6 人共同編輯）</h2>
-                        <p class="section-desc">選擇天數與填寫景點，自動標記你的名字</p>
+                        <p class="section-desc">選擇天數與填寫景點，自動標記你的名字並更新環線地圖</p>
                     </div>
                     <span class="pill pill-sage" id="current-author-badge">目前身份：Fung</span>
                 </div>
@@ -1101,20 +1142,20 @@
                     <form id="itinerary-form">
                         <div class="grid-2">
                             <div class="field">
-                                <label>天數</label>
+                                <label for="act-day">天數</label>
                                 <select id="act-day" class="select"></select>
                             </div>
                             <div class="field">
-                                <label>時間</label>
+                                <label for="act-time">時間</label>
                                 <input type="text" id="act-time" class="input" placeholder="例：14:30 或 全日" required />
                             </div>
                         </div>
                         <div class="field">
-                            <label>景點／餐廳名稱</label>
+                            <label for="act-title">景點／餐廳名稱</label>
                             <input type="text" id="act-title" class="input" placeholder="例：旭山動物園企鵝散步" required />
                         </div>
                         <div class="field">
-                            <label>備註或連結（選填）</label>
+                            <label for="act-note">備註或連結（選填）</label>
                             <input type="text" id="act-note" class="input" placeholder="例：建議提早排隊，或貼上地圖連結" />
                         </div>
                         <div style="text-align:right; margin-top:8px;">
@@ -1146,7 +1187,6 @@
                 </div>
             </div>
 
-            <!-- Add Expense Form -->
             <div class="card mt-4">
                 <div class="section-head">
                     <h2 class="section-title">＋ 新增支出</h2>
@@ -1154,24 +1194,24 @@
                 </div>
                 <form id="expense-form">
                     <div class="field">
-                        <label>項目名稱</label>
+                        <label for="exp-title">項目名稱</label>
                         <input type="text" id="exp-title" class="input" placeholder="例：登別溫泉街拉麵晚餐" required />
                     </div>
                     <div class="grid-2">
                         <div class="field">
-                            <label>幣別</label>
+                            <label for="exp-currency">幣別</label>
                             <select id="exp-currency" class="select">
                                 <option value="JPY">JPY（日圓 ¥）</option>
                                 <option value="HKD">HKD（港幣 HK$）</option>
                             </select>
                         </div>
                         <div class="field">
-                            <label>金額</label>
+                            <label for="exp-amount">金額</label>
                             <input type="number" step="0.01" min="0.01" id="exp-amount" class="input tabular" placeholder="輸入金額" required />
                         </div>
                     </div>
                     <div class="field">
-                        <label>付款人（代墊者）</label>
+                        <label for="exp-payer">付款人（代墊者）</label>
                         <select id="exp-payer" class="select"></select>
                     </div>
                     <div class="field">
@@ -1187,19 +1227,16 @@
                 </form>
             </div>
 
-            <!-- Simplified Settlement -->
             <div class="card mt-4">
                 <h2 class="section-title" style="margin-bottom:10px;">🔄 簡化轉帳結算建議</h2>
                 <div id="settlement-container"></div>
             </div>
 
-            <!-- Per-person Net Balance -->
             <div class="card mt-4">
                 <h2 class="section-title" style="margin-bottom:10px;">👥 6 人淨額明細</h2>
                 <div class="grid-2" id="members-balance-container" style="gap:8px;"></div>
             </div>
 
-            <!-- Expense List -->
             <div class="card mt-4">
                 <div class="section-head">
                     <h2 class="section-title">🧾 支出明細</h2>
@@ -1215,9 +1252,12 @@
                 <div class="section-head">
                     <div>
                         <h2 class="section-title">✅ 行前 To Do 清單</h2>
-                        <p class="section-desc">6 人共用行前準備進度</p>
+                        <p class="section-desc">6 人共用行前準備進度（刪除後重新整理不會回填）</p>
                     </div>
-                    <span class="pill pill-sage tabular" id="todo-summary-pill">0 / 0 完成</span>
+                    <div class="flex-gap">
+                        <span class="pill pill-sage tabular" id="todo-summary-pill">0 / 0 完成</span>
+                        <button type="button" class="btn btn-soft btn-sm" id="btn-reset-todos">重設預設</button>
+                    </div>
                 </div>
                 <form id="todo-form" class="flex-gap" style="margin-bottom:12px;">
                     <input type="text" id="todo-input" class="input" style="flex:1; min-width:180px;" placeholder="輸入待辦事項，例：買旅遊保險..." required />
@@ -1228,7 +1268,7 @@
         </section>
     </main>
 
-    <!-- Custom Clear Confirmation Modal (No window.confirm) -->
+    <!-- Custom Clear Confirmation Modal -->
     <div id="clear-modal" class="modal-backdrop hidden">
         <div class="modal-box">
             <div style="font-size:28px; margin-bottom:6px;">⚠️</div>
@@ -1247,8 +1287,9 @@
         (function () {
             'use strict';
 
-            const STORAGE_KEY = 'hokkaido_2027_cream_v5';
-            const EDITOR_KEY = 'hokkaido_2027_cream_v5_editor';
+            const STORAGE_KEY = 'hokkaido_2027_cream_v6_svg';
+            const EDITOR_KEY = 'hokkaido_2027_cream_v6_editor';
+            const WEATHER_CACHE_KEY = 'hokkaido_2027_weather_v3';
             const MEMBERS = ['Fung', 'Mani', 'Man', 'Wa', 'Wai', 'Toby'];
             const DEFAULT_RATE = 5.20; // 100 JPY = 5.20 HKD
 
@@ -1294,8 +1335,23 @@
                 }
             };
 
+            const CITIES = {
+                sapporo: { label: '札幌', lat: 43.0618, lon: 141.3545 },
+                asahikawa: { label: '旭川', lat: 43.7706, lon: 142.365 },
+                noboribetsu: { label: '登別', lat: 42.4956, lon: 141.1489 }
+            };
+
+            const DEFAULT_TODOS = () => [
+                { id: 't1', text: '確認 6 人護照有效期（至少 6 個月以上）', done: false },
+                { id: 't2', text: '購買北海道旅遊保險（含雪地醫療／延誤）', done: false },
+                { id: 't3', text: '準備 eSIM / 漫遊數據卡', done: false },
+                { id: 't4', text: '預約 JR 指定席或登別直達高速巴士', done: false }
+            ];
+
             const DEFAULT_STATE = {
                 exchangeRate: DEFAULT_RATE,
+                weatherCity: 'sapporo',
+                todoTouched: false,
                 itinerary: [
                     { id: 'i1', day: 1, time: '15:00', title: '抵達新千歲機場 (HX692) → 旭川', note: '入住 Asahikawa Terrace（第 1 晚）', author: 'Fung' },
                     { id: 'i2', day: 2, time: '10:00', title: '旭山動物園・冬季企鵝散步', note: '下午市區逛街、晚餐旭川拉麵', author: 'Fung' },
@@ -1309,12 +1365,7 @@
                     { id: 'e2', title: '登別格蘭大酒店（2晚）', currency: 'HKD', amount: 11384.98, payer: 'Fung', splitWith: MEMBERS.slice() },
                     { id: 'e3', title: '札幌北14条東 7-1-1（3晚）', currency: 'HKD', amount: 8025.17, payer: 'Fung', splitWith: MEMBERS.slice() }
                 ],
-                todos: [
-                    { id: 't1', text: '確認 6 人護照有效期（至少 6 個月以上）', done: false },
-                    { id: 't2', text: '購買北海道旅遊保險（含雪地醫療／延誤）', done: false },
-                    { id: 't3', text: '準備 eSIM / 漫遊數據卡', done: false },
-                    { id: 't4', text: '預約 JR 指定席或登別直達高速巴士', done: false }
-                ]
+                todos: DEFAULT_TODOS()
             };
 
             let state = loadState();
@@ -1327,8 +1378,16 @@
                     const raw = localStorage.getItem(STORAGE_KEY);
                     if (raw) {
                         const parsed = JSON.parse(raw);
-                        if (parsed && Array.isArray(parsed.itinerary) && Array.isArray(parsed.expenses) && Array.isArray(parsed.todos)) {
-                            return parsed;
+                        if (parsed && Array.isArray(parsed.itinerary) && Array.isArray(parsed.expenses)) {
+                            const merged = {
+                                exchangeRate: Number(parsed.exchangeRate) > 0 ? Number(parsed.exchangeRate) : DEFAULT_RATE,
+                                weatherCity: CITIES[parsed.weatherCity] ? parsed.weatherCity : 'sapporo',
+                                todoTouched: Boolean(parsed.todoTouched),
+                                itinerary: parsed.itinerary,
+                                expenses: parsed.expenses,
+                                todos: Array.isArray(parsed.todos) ? parsed.todos : (parsed.todoTouched ? [] : DEFAULT_TODOS())
+                            };
+                            return merged;
                         }
                     }
                 } catch (err) {
@@ -1406,36 +1465,147 @@
                 document.getElementById('cd-secs').textContent = String(s).padStart(2, '0');
             }
 
-            // SVG Map Highlighting via explicit inline attributes
+            function detectItineraryRegions() {
+                const active = { cts: 0, asahikawa: 0, noboribetsu: 0, sapporo: 0 };
+                state.itinerary.forEach(function (item) {
+                    const txt = ((item.title || '') + ' ' + (item.note || '')).toLowerCase();
+                    if (txt.includes('千歲') || txt.includes('機場') || txt.includes('cts') || txt.includes('hx692') || txt.includes('hx693')) active.cts++;
+                    if (txt.includes('旭川') || txt.includes('旭山') || txt.includes('asahikawa')) active.asahikawa++;
+                    if (txt.includes('登別') || txt.includes('地獄谷') || txt.includes('noboribetsu')) active.noboribetsu++;
+                    if (txt.includes('札幌') || txt.includes('小樽') || txt.includes('sapporo')) active.sapporo++;
+                });
+                return active;
+            }
+
+            // SVG Map Highlighting + Auto-sync from Itinerary
             function renderMap() {
+                const counts = detectItineraryRegions();
+                const autoActiveRoutes = {
+                    'cts-asahikawa': counts.cts > 0 && counts.asahikawa > 0,
+                    'asahikawa-noboribetsu': counts.asahikawa > 0 && counts.noboribetsu > 0,
+                    'noboribetsu-sapporo': counts.noboribetsu > 0 && counts.sapporo > 0,
+                    'sapporo-cts': counts.sapporo > 0 && counts.cts > 0
+                };
+
                 Object.keys(ROUTES).forEach(function (key) {
-                    const isActive = (key === activeRoute);
+                    const isSelected = (key === activeRoute);
+                    const isConnected = Boolean(autoActiveRoutes[key]);
                     const path = document.getElementById('route-path-' + key);
                     const rect = document.getElementById('pill-bg-' + key);
                     const txt = document.getElementById('pill-txt-' + key);
+
                     if (path) {
-                        path.setAttribute('stroke', isActive ? '#B86F4B' : '#C8B9A6');
-                        path.setAttribute('stroke-width', isActive ? '3.5' : '2.5');
-                        if (isActive) path.removeAttribute('stroke-dasharray');
+                        path.setAttribute('stroke', isSelected ? '#B86F4B' : (isConnected ? '#6B8E76' : '#C8B9A6'));
+                        path.setAttribute('stroke-width', isSelected ? '3.5' : (isConnected ? '3' : '2.5'));
+                        if (isSelected || isConnected) path.removeAttribute('stroke-dasharray');
                         else path.setAttribute('stroke-dasharray', '6 5');
                     }
                     if (rect) {
-                        rect.setAttribute('fill', isActive ? '#B86F4B' : '#FFFDF9');
-                        rect.setAttribute('stroke', isActive ? '#B86F4B' : '#C8B9A6');
+                        rect.setAttribute('fill', isSelected ? '#B86F4B' : (isConnected ? '#EBF1EC' : '#FFFDF9'));
+                        rect.setAttribute('stroke', isSelected ? '#B86F4B' : (isConnected ? '#6B8E76' : '#C8B9A6'));
                     }
                     if (txt) {
-                        txt.setAttribute('fill', isActive ? '#FFFDF9' : '#46382E');
+                        txt.setAttribute('fill', isSelected ? '#FFFDF9' : (isConnected ? '#3B5E47' : '#46382E'));
                     }
                 });
 
+                ['cts', 'asahikawa', 'noboribetsu', 'sapporo'].forEach(function (key) {
+                    const circle = document.getElementById('node-' + key);
+                    if (!circle) return;
+                    const hasSpot = counts[key] > 0;
+                    circle.setAttribute('r', hasSpot ? '10' : '8');
+                    circle.setAttribute('fill', hasSpot ? '#B86F4B' : '#FFFDF9');
+                });
+
+                document.getElementById('map-spot-badge').textContent = state.itinerary.length + ' 個行程景點';
+
                 const info = ROUTES[activeRoute];
+                const summaryParts = [];
+                if (counts.asahikawa) summaryParts.push('旭川 ' + counts.asahikawa + ' 項');
+                if (counts.noboribetsu) summaryParts.push('登別 ' + counts.noboribetsu + ' 項');
+                if (counts.sapporo) summaryParts.push('札幌 ' + counts.sapporo + ' 項');
+                if (counts.cts) summaryParts.push('新千歲 ' + counts.cts + ' 項');
+
                 document.getElementById('route-detail-box').innerHTML =
                     '<div class="flex-between">' +
                         '<strong style="font-size:13px;">' + esc(info.title) + '</strong>' +
                         '<span class="pill pill-caramel">' + esc(info.distance) + '</span>' +
                     '</div>' +
                     '<div class="mt-2"><strong>建議交通：</strong>' + esc(info.mode) + '　｜　<strong>時間：</strong>' + esc(info.time) + '</div>' +
-                    '<div style="color:var(--text-muted); margin-top:4px;">❄️ ' + esc(info.note) + '</div>';
+                    '<div style="color:var(--text-muted); margin-top:4px;">❄️ ' + esc(info.note) + '</div>' +
+                    (summaryParts.length
+                        ? '<div style="color:var(--accent-sage); font-weight:700; margin-top:6px;">已同步行程節點：' + esc(summaryParts.join('・')) + '</div>'
+                        : '');
+            }
+
+            // Live 5-Day Open-Meteo Weather
+            function weatherCodeMeta(code) {
+                if (code === 0) return ['☀️', '晴朗'];
+                if (code === 1 || code === 2) return ['⛅', '多雲'];
+                if (code === 3) return ['☁️', '陰天'];
+                if (code === 45 || code === 48) return ['🌫️', '霧'];
+                if ([51, 53, 55, 61, 63, 65].includes(code)) return ['🌧️', '降雨'];
+                if ([71, 73, 75, 77, 85, 86].includes(code)) return ['❄️', '降雪'];
+                if ([95, 96, 99].includes(code)) return ['⛈️', '雷雨'];
+                return ['🌡️', '預報'];
+            }
+
+            function renderWeatherCityButtons() {
+                document.querySelectorAll('[data-city]').forEach(function (btn) {
+                    const active = btn.dataset.city === state.weatherCity;
+                    btn.className = 'btn btn-sm ' + (active ? 'btn-primary' : 'btn-soft');
+                });
+            }
+
+            function renderWeatherCards(daily, statusText) {
+                document.getElementById('weather-status').textContent = statusText;
+                const grid = document.getElementById('weather-grid');
+                grid.innerHTML = '';
+                for (let i = 0; i < Math.min(5, daily.time.length); i++) {
+                    const meta = weatherCodeMeta(daily.weather_code[i]);
+                    const pop = (daily.precipitation_probability_max && daily.precipitation_probability_max[i] != null)
+                        ? daily.precipitation_probability_max[i] + '%'
+                        : '--';
+                    const div = document.createElement('div');
+                    div.className = 'weather-day';
+                    div.innerHTML =
+                        '<div><strong>' + esc(daily.time[i].slice(5)) + '</strong></div>' +
+                        '<span class="weather-icon">' + meta[0] + '</span>' +
+                        '<div>' + esc(meta[1]) + '</div>' +
+                        '<div class="tabular"><strong>' + Math.round(daily.temperature_2m_max[i]) + '°</strong> / ' + Math.round(daily.temperature_2m_min[i]) + '°</div>' +
+                        '<div class="section-desc">降水 ' + esc(pop) + '</div>';
+                    grid.appendChild(div);
+                }
+            }
+
+            async function loadWeather(showDoneToast) {
+                renderWeatherCityButtons();
+                const cityKey = CITIES[state.weatherCity] ? state.weatherCity : 'sapporo';
+                const city = CITIES[cityKey];
+                const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + city.lat + '&longitude=' + city.lon +
+                    '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FTokyo&forecast_days=5';
+
+                try {
+                    const res = await fetch(url);
+                    if (!res.ok) throw new Error('HTTP ' + res.status);
+                    const data = await res.json();
+                    if (!data.daily || !Array.isArray(data.daily.time)) throw new Error('Invalid daily payload');
+                    const cache = JSON.parse(localStorage.getItem(WEATHER_CACHE_KEY) || '{}');
+                    cache[cityKey] = { savedAt: Date.now(), daily: data.daily };
+                    localStorage.setItem(WEATHER_CACHE_KEY, JSON.stringify(cache));
+                    const hm = new Date().toLocaleTimeString('zh-HK', { hour: '2-digit', minute: '2-digit' });
+                    renderWeatherCards(data.daily, city.label + '・即時更新 ' + hm + '（Open-Meteo）');
+                    if (showDoneToast) showToast('已更新' + city.label + '天氣');
+                } catch (err) {
+                    const cache = JSON.parse(localStorage.getItem(WEATHER_CACHE_KEY) || '{}');
+                    if (cache[cityKey] && cache[cityKey].daily) {
+                        const hm = new Date(cache[cityKey].savedAt).toLocaleTimeString('zh-HK', { hour: '2-digit', minute: '2-digit' });
+                        renderWeatherCards(cache[cityKey].daily, city.label + '・離線快取（' + hm + '）');
+                    } else {
+                        document.getElementById('weather-status').textContent = city.label + '・暫時無法連線，請稍後重試';
+                    }
+                    if (showDoneToast) showToast('連線失敗，已顯示快取或提示');
+                }
             }
 
             function renderItinerary() {
@@ -1445,13 +1615,14 @@
                     const body = items.length === 0
                         ? '<div style="font-size:12px; color:var(--text-light); padding:4px 2px;">尚未安排活動</div>'
                         : items.map(function (a) {
+                            const mapQuery = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(a.title + ' 北海道');
                             return '<div class="activity-item">' +
                                 '<div style="flex:1;">' +
                                     '<div class="activity-meta">' +
                                         '<span class="activity-time tabular">' + esc(a.time) + '</span>' +
                                         '<span class="activity-author">由 ' + esc(a.author || '成員') + ' 新增</span>' +
                                     '</div>' +
-                                    '<div class="activity-title">' + esc(a.title) + '</div>' +
+                                    '<div class="activity-title">' + esc(a.title) + ' <a href="' + mapQuery + '" target="_blank" rel="noopener noreferrer" style="font-size:11px;font-weight:700;">地圖 ↗</a></div>' +
                                     (a.note ? '<div class="activity-note">' + esc(a.note) + '</div>' : '') +
                                 '</div>' +
                                 '<button type="button" class="btn btn-soft btn-sm" data-del-act="' + esc(a.id) + '">刪除</button>' +
@@ -1496,7 +1667,6 @@
                 document.getElementById('exp-avg-jpy').textContent = '≈ ' + fmtJpy(totalJpy / 6);
                 document.getElementById('exp-count-badge').textContent = '共 ' + state.expenses.length + ' 筆';
 
-                // Per-person balance
                 document.getElementById('members-balance-container').innerHTML = MEMBERS.map(function (m) {
                     const net = (paid[m] || 0) - (owed[m] || 0);
                     const isPos = net >= 0.5;
@@ -1518,7 +1688,6 @@
                     '</div>';
                 }).join('');
 
-                // Simplified settlement
                 const debtors = [];
                 const creditors = [];
                 MEMBERS.forEach(function (m) {
@@ -1551,7 +1720,6 @@
                         '</div>';
                     }).join('');
 
-                // List
                 const listEl = document.getElementById('expenses-list');
                 if (state.expenses.length === 0) {
                     listEl.innerHTML = '<div style="text-align:center; padding:20px; font-size:13px; color:var(--text-muted);">目前尚無記帳紀錄</div>';
@@ -1621,12 +1789,10 @@
                 showToast('已切換身份：' + currentEditor);
             });
 
-            // Day dropdown
             document.getElementById('act-day').innerHTML = DAYS_META.map(function (m) {
                 return '<option value="' + m.day + '">Day ' + m.day + '（' + m.date + '・' + m.area + '）</option>';
             }).join('');
 
-            // Payer & split checkboxes
             document.getElementById('exp-payer').innerHTML = MEMBERS.map(function (m) {
                 return '<option value="' + m + '"' + (m === currentEditor ? ' selected' : '') + '>' + m + '</option>';
             }).join('');
@@ -1634,7 +1800,6 @@
                 return '<label class="check-pill"><input type="checkbox" class="exp-split-cb" value="' + m + '" checked /> ' + m + '</label>';
             }).join('');
 
-            // Tabs
             document.querySelectorAll('.tab-btn').forEach(function (btn) {
                 btn.addEventListener('click', function () {
                     const target = btn.getAttribute('data-tab');
@@ -1645,7 +1810,6 @@
                 });
             });
 
-            // SVG Map Clicks
             document.querySelectorAll('.map-clickable').forEach(function (el) {
                 el.addEventListener('click', function () {
                     const route = el.getAttribute('data-route');
@@ -1656,7 +1820,17 @@
                 });
             });
 
-            // Itinerary Form & Delete
+            document.querySelectorAll('[data-city]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    state.weatherCity = btn.dataset.city;
+                    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+                    loadWeather(false);
+                });
+            });
+            document.getElementById('btn-refresh-weather').addEventListener('click', function () {
+                loadWeather(true);
+            });
+
             document.getElementById('itinerary-form').addEventListener('submit', function (e) {
                 e.preventDefault();
                 state.itinerary.push({
@@ -1670,18 +1844,17 @@
                 document.getElementById('act-time').value = '';
                 document.getElementById('act-title').value = '';
                 document.getElementById('act-note').value = '';
-                saveState('已由 ' + currentEditor + ' 新增行程');
+                saveState('已由 ' + currentEditor + ' 新增行程並更新地圖');
             });
 
             document.getElementById('itinerary-container').addEventListener('click', function (e) {
                 const btn = e.target.closest('[data-del-act]');
                 if (!btn) return;
-                const id = btn.getAttribute('data-del-act');
-                state.itinerary = state.itinerary.filter(function (a) { return a.id !== id; });
-                saveState('已刪除行程');
+                const id = String(btn.getAttribute('data-del-act'));
+                state.itinerary = state.itinerary.filter(function (a) { return String(a.id) !== id; });
+                saveState('已刪除行程並更新地圖');
             });
 
-            // Expenses
             document.getElementById('exchange-rate-input').addEventListener('change', function (e) {
                 const v = Number(e.target.value);
                 if (!v || v <= 0) {
@@ -1721,12 +1894,11 @@
             document.getElementById('expenses-list').addEventListener('click', function (e) {
                 const btn = e.target.closest('[data-del-exp]');
                 if (!btn) return;
-                const id = btn.getAttribute('data-del-exp');
-                state.expenses = state.expenses.filter(function (x) { return x.id !== id; });
+                const id = String(btn.getAttribute('data-del-exp'));
+                state.expenses = state.expenses.filter(function (x) { return String(x.id) !== id; });
                 saveState('已刪除支出');
             });
 
-            // Clear Modal
             const clearModal = document.getElementById('clear-modal');
             document.getElementById('btn-open-clear-modal').addEventListener('click', function () {
                 clearModal.classList.remove('hidden');
@@ -1740,23 +1912,24 @@
                 saveState('已清空所有記帳');
             });
 
-            // Todos
             document.getElementById('todo-form').addEventListener('submit', function (e) {
                 e.preventDefault();
                 const input = document.getElementById('todo-input');
                 const text = input.value.trim();
                 if (!text) return;
                 state.todos.push({ id: 't_' + Date.now(), text: text, done: false });
+                state.todoTouched = true;
                 input.value = '';
                 saveState('已新增待辦事項');
             });
 
             document.getElementById('todos-container').addEventListener('change', function (e) {
-                const id = e.target.getAttribute('data-toggle-todo');
+                const id = String(e.target.getAttribute('data-toggle-todo') || '');
                 if (!id) return;
-                const item = state.todos.find(function (t) { return t.id === id; });
+                const item = state.todos.find(function (t) { return String(t.id) === id; });
                 if (item) {
                     item.done = e.target.checked;
+                    state.todoTouched = true;
                     saveState();
                 }
             });
@@ -1764,14 +1937,21 @@
             document.getElementById('todos-container').addEventListener('click', function (e) {
                 const btn = e.target.closest('[data-del-todo]');
                 if (!btn) return;
-                const id = btn.getAttribute('data-del-todo');
-                state.todos = state.todos.filter(function (t) { return t.id !== id; });
+                const id = String(btn.getAttribute('data-del-todo'));
+                state.todos = state.todos.filter(function (t) { return String(t.id) !== id; });
+                state.todoTouched = true;
                 saveState('已刪除待辦事項');
             });
 
-            // Export JSON
+            document.getElementById('btn-reset-todos').addEventListener('click', function () {
+                state.todos = DEFAULT_TODOS();
+                state.todoTouched = false;
+                saveState('已重設預設待辦清單');
+            });
+
             document.getElementById('btn-export-json').addEventListener('click', function () {
-                const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+                const payload = Object.assign({ editor: currentEditor }, state);
+                const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
                 const url = URL.createObjectURL(blob);
                 const a = document.createElement('a');
                 a.href = url;
@@ -1787,6 +1967,7 @@
             updateCountdown();
             setInterval(updateCountdown, 1000);
             renderAll();
+            loadWeather(false);
         })();
     </script>
 </body>
